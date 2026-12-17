@@ -64,6 +64,7 @@ export class Portfolio {
   /** Adds shares of a stock to the portfolio (accumulates if already held). */
   addStock(stock: Stock, shares: number): void {
     if (!(shares > 0)) throw new Error(`Invalid shares for ${stock.symbol}: ${shares}`);
+    this.assertSameStock(stock);
     const current = this.holdings.get(stock.symbol)?.shares ?? 0;
     this.holdings.set(stock.symbol, { stock, shares: current + shares });
   }
@@ -76,6 +77,7 @@ export class Portfolio {
     const symbols = new Set(targets.map((t) => t.stock.symbol));
     if (symbols.size !== targets.length) throw new Error('Duplicated stock in allocation');
     if (targets.some((t) => !(t.weight >= 0))) throw new Error('Weights must be >= 0');
+    for (const t of targets) this.assertSameStock(t.stock);
     const sum = targets.reduce((acc, t) => acc + t.weight, 0);
     if (Math.abs(sum - 1) > WEIGHT_TOLERANCE) {
       throw new Error(`Allocation weights must add up to 1, got ${sum}`);
@@ -83,6 +85,18 @@ export class Portfolio {
 
     this.allocation.clear();
     for (const t of targets) this.allocation.set(t.stock.symbol, t);
+  }
+
+  /**
+   * One symbol must map to one Stock object, so every calculation reads the same price.
+   * Two objects for META with different prices would make totalValue() and rebalance()
+   * disagree and produce wrong orders.
+   */
+  private assertSameStock(stock: Stock): void {
+    const known = this.holdings.get(stock.symbol)?.stock ?? this.allocation.get(stock.symbol)?.stock;
+    if (known && known !== stock) {
+      throw new Error(`A different Stock object is already used for ${stock.symbol}`);
+    }
   }
 
   getShares(symbol: string): number {

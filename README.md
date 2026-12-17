@@ -39,6 +39,8 @@ A positive diff means BUY, a negative one means SELL; `shares = |diff| / current
 - Allocated stocks not held yet are bought from zero.
 - Sells are listed first, since their proceeds fund the buys.
 - `rebalance()` only reports orders; it does not change the portfolio.
+- One symbol maps to one `Stock` object, so every calculation reads the same price.
+  Passing a different object for a symbol already in use throws.
 
 ## Assumptions and trade-offs
 

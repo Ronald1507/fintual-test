@@ -78,6 +78,39 @@ test('uses the latest price: a price change unbalances the portfolio', () => {
   close(buy.amount, 240);
 });
 
+test('applying the orders leaves the portfolio balanced', () => {
+  const stocks = [new Stock('META', 312.5), new Stock('AAPL', 187.3), new Stock('TSLA', 241.1)];
+  const p = new Portfolio();
+  p.addStock(stocks[0], 7);
+  p.addStock(stocks[2], 13);
+  p.setAllocation([
+    { stock: stocks[0], weight: 0.25 },
+    { stock: stocks[1], weight: 0.75 },
+  ]);
+  const totalBefore = p.totalValue();
+
+  const after = new Portfolio();
+  for (const s of stocks) {
+    const order = p.rebalance().find((o) => o.symbol === s.symbol);
+    const shares = p.getShares(s.symbol) + (order ? (order.action === 'BUY' ? 1 : -1) * order.shares : 0);
+    if (shares > 1e-9) after.addStock(s, shares);
+  }
+  after.setAllocation([
+    { stock: stocks[0], weight: 0.25 },
+    { stock: stocks[1], weight: 0.75 },
+  ]);
+
+  close(after.totalValue(), totalBefore); // self-financed: sells pay for buys
+  assert.deepEqual(after.rebalance(), []);
+});
+
+test('rejects a different Stock instance for an already used symbol', () => {
+  const p = new Portfolio();
+  p.addStock(new Stock('META', 100), 1);
+  assert.throws(() => p.setAllocation([{ stock: new Stock('META', 200), weight: 1 }]), /META/);
+  assert.throws(() => p.addStock(new Stock('META', 200), 1), /META/);
+});
+
 test('rejects invalid input', () => {
   const meta = new Stock('META', 100);
   const p = new Portfolio();
